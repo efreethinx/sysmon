@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sysmon Dashboard</title>
+    <style>
+      :root {
+        --bg: #070d1a;
+        --bg-grad:
+          radial-gradient(
+            circle at 15% -10%,
+            rgba(56, 189, 248, 0.16),
+            transparent 45%
+          ),
+          radial-gradient(
+            circle at 90% 0%,
+            rgba(16, 185, 129, 0.12),
+            transparent 40%
+          );
+        --card: rgba(15, 23, 42, 0.88);
+        --card-border: rgba(148, 163, 184, 0.16);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --ok: #22c55e;
+        --warn: #f59e0b;
+        --danger: #ef4444;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          sans-serif;
+        background: var(--bg-grad), var(--bg);
+        color: var(--text);
+        padding: 24px 18px 40px;
+      }
+      .wrap {
+        max-width: 1060px;
+        margin: 0 auto;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 22px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--card-border);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 999px;
+        background: var(--ok);
+        box-shadow: 0 0 12px var(--ok);
+      }
+      .dot.err {
+        background: var(--danger);
+        box-shadow: 0 0 12px var(--danger);
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.35rem;
+        letter-spacing: -0.02em;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 0.85rem;
+        margin-top: 2px;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .chip,
+      button,
+      select {
+        background: var(--card);
+        color: var(--text);
+        border: 1px solid var(--card-border);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 0.82rem;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: rgba(56, 189, 248, 0.5);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--card-border);
+        border-radius: 16px;
+        padding: 16px 18px;
+        backdrop-filter: blur(10px);
+      }
+      .card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .label {
+        color: var(--muted);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        font-weight: 600;
+      }
+      .badge {
+        font-size: 0.72rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.14);
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 150px;
+      }
+      .val {
+        font-size: 1.85rem;
+        font-weight: 700;
+        margin: 10px 0 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar {
+        height: 8px;
+        background: rgba(51, 65, 85, 0.8);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        transition:
+          width 0.35s ease,
+          background 0.35s ease;
+      }
+      .net-split {
+        display: flex;
+        gap: 14px;
+        color: var(--muted);
+        font-size: 0.84rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .charts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+      svg.spark {
+        width: 100%;
+        height: 120px;
+        display: block;
+        margin-top: 8px;
+      }
+      .panel {
+        background: var(--card);
+        border: 1px solid var(--card-border);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      .panel-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--card-border);
+      }
+      .panel-head h2 {
+        margin: 0;
+        font-size: 0.98rem;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        padding: 11px 18px;
+        text-align: left;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+        font-size: 0.9rem;
+        font-variant-numeric: tabular-nums;
+      }
+      th {
+        color: var(--muted);
+        font-size: 0.76rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #cbd5e1;
+      }
+      .proc-bar {
+        width: 110px;
+        height: 6px;
+        background: rgba(51, 65, 85, 0.8);
+        border-radius: 999px;
+        overflow: hidden;
+        display: inline-block;
+        vertical-align: middle;
+        margin-right: 8px;
+      }
+      .proc-bar > i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand">
+          <span class="dot" id="statusDot"></span>
+          <div>
+            <h1>System Monitors</h1>
+            <div class="sub" id="meta">Menghubungkan ke /api/metrics...</div>
+          </div>
+        </div>
+        <div class="controls">
+          <select id="intervalSel" title="Interval refresh">
+            <option value="1000">1.0s</option>
+            <option value="1500" selected>1.5s</option>
+            <option value="3000">3.0s</option>
+            <option value="5000">5.0s</option>
+          </select>
+          <button type="button" id="pauseBtn">Jeda</button>
+          <span class="chip mono" id="hostClock">--:--:--</span>
+        </div>
+      </header>
+
+      <div class="grid">
+        <div class="card">
+          <div class="card-top">
+            <span class="label">CPU</span
+            ><span class="badge" id="cpuBadge">Normal</span>
+          </div>
+          <div class="val" id="cpu">-</div>
+          <div class="bar"><i id="cpuBar"></i></div>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <span class="label">RAM</span
+            ><span class="badge" id="ramBadge">Normal</span>
+          </div>
+          <div class="val" id="ram">-</div>
+          <div class="bar"><i id="ramBar"></i></div>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <span class="label">Disk (/)</span
+            ><span class="badge" id="diskBadge">Normal</span>
+          </div>
+          <div class="val" id="disk">-</div>
+          <div class="bar"><i id="diskBar"></i></div>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <span class="label">Jaringan</span><span class="badge">Live</span>
+          </div>
+          <div class="val" id="net">-</div>
+          <div class="net-split">
+            <span id="downTxt">↓ 0.00 KB/s</span>
+            <span id="upTxt">↑ 0.00 KB/s</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="card-top">
+            <span class="label">CPU Topology</span
+            ><span class="badge mono" id="cpuTopo">-</span>
+          </div>
+          <div class="val" id="cpuThreads">-</div>
+          <div class="sub" id="cpuCoresSub">Cores / Threads</div>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <span class="label">GPU</span
+            ><span class="badge" id="gpuBadge">-</span>
+          </div>
+          <div class="val" id="gpuVal">-</div>
+          <div class="bar"><i id="gpuBar"></i></div>
+          <div class="sub" id="gpuSub" style="margin-top: 8px">-</div>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <span class="label">NPU</span
+            ><span class="badge" id="npuBadge">-</span>
+          </div>
+          <div class="val" id="npuVal">-</div>
+          <div class="bar"><i id="npuBar"></i></div>
+          <div class="sub" id="npuSub" style="margin-top: 8px">-</div>
+        </div>
+      </div>
+
+      <div class="charts">
+        <div class="card">
+          <div class="card-top">
+            <span class="label">Riwayat CPU & RAM (%)</span
+            ><span class="badge mono">60 sampel</span>
+          </div>
+          <svg
+            class="spark"
+            id="cpuChart"
+            viewBox="0 0 480 120"
+            preserveAspectRatio="none"
+          >
+            <path id="cpuArea" fill="rgba(56,189,248,0.18)"></path>
+            <path
+              id="cpuLine"
+              fill="none"
+              stroke="#38bdf8"
+              stroke-width="2.2"
+            ></path>
+            <path
+              id="ramLine"
+              fill="none"
+              stroke="#22c55e"
+              stroke-width="1.8"
+              stroke-dasharray="4 3"
+            ></path>
+          </svg>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <span class="label">Trafik Jaringan (KB/s)</span
+            ><span class="badge mono">Down / Up</span>
+          </div>
+          <svg
+            class="spark"
+            id="netChart"
+            viewBox="0 0 480 120"
+            preserveAspectRatio="none"
+          >
+            <path id="downArea" fill="rgba(34,197,94,0.16)"></path>
+            <path
+              id="downLine"
+              fill="none"
+              stroke="#22c55e"
+              stroke-width="2.2"
+            ></path>
+            <path
+              id="upLine"
+              fill="none"
+              stroke="#f59e0b"
+              stroke-width="1.8"
+            ></path>
+          </svg>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Top Proses (Memori)</h2>
+          <span class="sub mono" id="procCount">0 proses</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>PID</th>
+              <th>Proses</th>
+              <th>Memori (%)</th>
+            </tr>
+          </thead>
+          <tbody id="procs">
+            <tr>
+              <td colspan="3">Memuat...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      const MAX_PTS = 60;
+      const hist = { cpu: [], ram: [], down: [], up: [] };
+      let paused = false,
+        timer = null;
+
+      const clamp = (n) => Math.max(0, Math.min(100, Number(n) || 0));
+      const colorFor = (pct) =>
+        pct >= 85
+          ? "var(--danger)"
+          : pct >= 65
+            ? "var(--warn)"
+            : "var(--accent)";
+      const labelFor = (pct) =>
+        pct >= 85 ? "Tinggi" : pct >= 65 ? "Sedang" : "Normal";
+
+      function pushHist(arr, val) {
+        arr.push(Number(val) || 0);
+        if (arr.length > MAX_PTS) arr.shift();
+      }
+
+      function linePath(arr, maxVal, w = 480, h = 112, padY = 6) {
+        if (!arr.length) return "";
+        const denom = Math.max(1e-6, maxVal);
+        return arr
+          .map((v, i) => {
+            const x = arr.length === 1 ? w : (i / (MAX_PTS - 1)) * w;
+            const y = h - padY - (Math.max(0, v) / denom) * (h - padY * 2);
+            return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+          })
+          .join(" ");
+      }
+
+      function drawCharts() {
+        document
+          .getElementById("cpuLine")
+          .setAttribute("d", linePath(hist.cpu, 100));
+        document
+          .getElementById("ramLine")
+          .setAttribute("d", linePath(hist.ram, 100));
+        const cpuD = linePath(hist.cpu, 100);
+        document
+          .getElementById("cpuArea")
+          .setAttribute("d", cpuD ? `${cpuD} L480,120 L0,120 Z` : "");
+
+        const maxNet = Math.max(10, ...hist.down, ...hist.up);
+        const downD = linePath(hist.down, maxNet);
+        document.getElementById("downLine").setAttribute("d", downD);
+        document
+          .getElementById("downArea")
+          .setAttribute("d", downD ? `${downD} L480,120 L0,120 Z` : "");
+        document
+          .getElementById("upLine")
+          .setAttribute("d", linePath(hist.up, maxNet));
+      }
+
+      function setMetric(idPrefix, pct) {
+        const c = clamp(pct);
+        document.getElementById(idPrefix).textContent = c.toFixed(1) + "%";
+        const bar = document.getElementById(idPrefix + "Bar");
+        bar.style.width = c + "%";
+        bar.style.background = colorFor(c);
+        const badge = document.getElementById(idPrefix + "Badge");
+        if (badge) badge.textContent = labelFor(c);
+      }
+
+      function renderAccel(prefix, dev) {
+        const valEl = document.getElementById(prefix + "Val");
+        const barEl = document.getElementById(prefix + "Bar");
+        const badgeEl = document.getElementById(prefix + "Badge");
+        const subEl = document.getElementById(prefix + "Sub");
+
+        if (!dev || !dev.available) {
+          valEl.textContent = "N/A";
+          barEl.style.width = "0%";
+          badgeEl.textContent = "Off";
+          subEl.textContent = (dev && dev.note) || "Tidak terdeteksi";
+          return;
+        }
+        badgeEl.textContent = dev.name || "Aktif";
+        if (typeof dev.util_pct === "number") {
+          const u = clamp(dev.util_pct);
+          valEl.textContent = u.toFixed(1) + "%";
+          barEl.style.width = u + "%";
+          barEl.style.background = colorFor(u);
+        } else {
+          valEl.textContent = "Aktif";
+          barEl.style.width = "0%";
+        }
+        const memPart =
+          typeof dev.mem_pct === "number"
+            ? `VRAM ${clamp(dev.mem_pct).toFixed(1)}%`
+            : "";
+        subEl.textContent =
+          [memPart, dev.note].filter(Boolean).join(" · ") || dev.name;
+      }
+
+      async function refresh() {
+        if (paused) return;
+        const dot = document.getElementById("statusDot");
+        try {
+          const res = await fetch("/api/metrics", { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const d = await res.json();
+
+          const cpu = clamp(d.cpu_used_pct);
+          const ram = clamp(d.ram_used_pct);
+          const disk = clamp(d.disk_used_pct);
+          const down = Math.max(0, Number(d.down_kbps) || 0);
+          const up = Math.max(0, Number(d.up_kbps) || 0);
+
+          setMetric("cpu", cpu);
+          setMetric("ram", ram);
+          setMetric("disk", disk);
+
+          const cores = Number(d.cpu_cores) || 0;
+          const threads = Number(d.cpu_threads) || 0;
+          document.getElementById("cpuThreads").textContent = threads
+            ? `${threads} Threads`
+            : "-";
+          document.getElementById("cpuTopo").textContent = cores
+            ? `${cores}C / ${threads}T`
+            : "N/A";
+          document.getElementById("cpuCoresSub").textContent =
+            `${cores} core fisik · ${threads} logical CPU`;
+
+          renderAccel("gpu", d.gpu);
+          renderAccel("npu", d.npu);
+
+          document.getElementById("net").textContent =
+            down.toFixed(1) + " KB/s";
+          document.getElementById("downTxt").textContent =
+            "↓ " + down.toFixed(2) + " KB/s";
+          document.getElementById("upTxt").textContent =
+            "↑ " + up.toFixed(2) + " KB/s";
+
+          const dt = d.timestamp ? new Date(d.timestamp) : new Date();
+          document.getElementById("hostClock").textContent =
+            dt.toLocaleTimeString();
+          document.getElementById("meta").textContent =
+            "Terhubung · Update terakhir " + dt.toLocaleString();
+          dot.classList.remove("err");
+
+          pushHist(hist.cpu, cpu);
+          pushHist(hist.ram, ram);
+          pushHist(hist.down, down);
+          pushHist(hist.up, up);
+          drawCharts();
+
+          const procs = Array.isArray(d.top_procs) ? d.top_procs : [];
+          document.getElementById("procCount").textContent =
+            procs.length + " proses teratas";
+          document.getElementById("procs").innerHTML = procs.length
+            ? procs
+                .map((p) => {
+                  const mem = clamp(p.mem_pct);
+                  return `<tr>
+                  <td class="mono">${p.pid}</td>
+                  <td>${p.name}</td>
+                  <td><span class="proc-bar"><i style="width:${mem}%"></i></span>${mem.toFixed(2)}%</td>
+                </tr>`;
+                })
+                .join("")
+            : '<tr><td colspan="3">Tidak ada data</td></tr>';
+        } catch (err) {
+          dot.classList.add("err");
+          document.getElementById("meta").textContent =
+            "Gagal memuat /api/metrics (" + err.message + ")";
+        }
+      }
+
+      function restartTimer() {
+        clearInterval(timer);
+        const ms = Number(document.getElementById("intervalSel").value) || 1500;
+        timer = setInterval(refresh, ms);
+      }
+
+      document.getElementById("pauseBtn").addEventListener("click", (e) => {
+        paused = !paused;
+        e.target.textContent = paused ? "Lanjutkan" : "Jeda";
+        if (!paused) refresh();
+      });
+      document
+        .getElementById("intervalSel")
+        .addEventListener("change", restartTimer);
+
+      refresh();
+      restartTimer();
+    </script>
+  </body>
+</html>
