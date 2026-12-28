@@ -22,6 +22,7 @@ import (
 type ProcInfo struct {
 	PID    int32   `json:"pid"`
 	Name   string  `json:"name"`
+	CPUPct float64 `json:"cpu_pct"`
 	MemPct float32 `json:"mem_pct"`
 }
 
@@ -111,13 +112,21 @@ func (c *Collector) Collect() Snapshot {
 			name, err1 := p.Name()
 			memPct, err2 := p.MemoryPercent()
 			if err1 == nil && err2 == nil {
-				list = append(list, ProcInfo{PID: p.Pid, Name: name, MemPct: memPct})
+				cpuPct, err3 := p.CPUPercent()
+				if err3 != nil {
+					cpuPct = 0
+				}
+				list = append(list, ProcInfo{
+					PID:    p.Pid,
+					Name:   name,
+					CPUPct: cpuPct,
+					MemPct: memPct,
+				})
 			}
 		}
-		sort.Slice(list, func(i, j int) bool { return list[i].MemPct > list[j].MemPct })
-		if len(list) > 5 {
-			list = list[:5]
-		}
+		sort.Slice(list, func(i, j int) bool {
+			return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+		})
 		snap.TopProcs = list
 	}
 

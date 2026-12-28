@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -240,6 +240,28 @@
       tr:last-child td {
         border-bottom: none;
       }
+      .th-sort {
+        background: transparent;
+        border: none;
+        padding: 0;
+        color: inherit;
+        font: inherit;
+        text-transform: inherit;
+        letter-spacing: inherit;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .th-sort:hover {
+        color: var(--text);
+      }
+      .sort-ind {
+        color: var(--accent);
+        font-size: 0.72rem;
+        min-width: 10px;
+        display: inline-block;
+      }
       .mono {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         color: #cbd5e1;
@@ -268,6 +290,32 @@
         padding: 4px 10px;
         font-size: 0.78rem;
       }
+      .pager {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 12px 18px;
+        border-top: 1px solid var(--card-border);
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+      .pager-btns {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .pager-btns button {
+        padding: 4px 10px;
+        min-width: 34px;
+      }
+      .pager-btns button.active {
+        border-color: var(--accent);
+        color: var(--text);
+        background: rgba(56, 189, 248, 0.16);
+      }
     </style>
   </head>
   <body>
@@ -276,18 +324,18 @@
         <div class="brand">
           <span class="dot" id="statusDot"></span>
           <div>
-            <h1>System Monitors</h1>
-            <div class="sub" id="meta">Menghubungkan ke /api/metrics...</div>
+            <h1>System Monitor</h1>
+            <div class="sub" id="meta">Connecting to /api/metrics...</div>
           </div>
         </div>
         <div class="controls">
-          <select id="intervalSel" title="Interval refresh">
+          <select id="intervalSel" title="Refresh interval">
             <option value="1000">1.0s</option>
             <option value="1500" selected>1.5s</option>
             <option value="3000">3.0s</option>
             <option value="5000">5.0s</option>
           </select>
-          <button type="button" id="pauseBtn">Jeda</button>
+          <button type="button" id="pauseBtn">Pause</button>
           <span class="chip mono" id="hostClock">--:--:--</span>
         </div>
       </header>
@@ -303,7 +351,7 @@
         </div>
         <div class="card">
           <div class="card-top">
-            <span class="label">RAM</span
+            <span class="label">Memory</span
             ><span class="badge" id="ramBadge">Normal</span>
           </div>
           <div class="val" id="ram">-</div>
@@ -319,7 +367,7 @@
         </div>
         <div class="card">
           <div class="card-top">
-            <span class="label">Jaringan</span><span class="badge">Live</span>
+            <span class="label">Network</span><span class="badge">Live</span>
           </div>
           <div class="val" id="net">-</div>
           <div class="net-split">
@@ -361,8 +409,8 @@
       <div class="charts">
         <div class="card">
           <div class="card-top">
-            <span class="label">Riwayat CPU & RAM (%)</span
-            ><span class="badge mono">60 sampel</span>
+            <span class="label">CPU & Memory History (%)</span
+            ><span class="badge mono">60 samples</span>
           </div>
           <svg
             class="spark"
@@ -388,7 +436,7 @@
         </div>
         <div class="card">
           <div class="card-top">
-            <span class="label">Trafik Jaringan (KB/s)</span
+            <span class="label">Network Throughput (KB/s)</span
             ><span class="badge mono">Down / Up</span>
           </div>
           <svg
@@ -416,24 +464,85 @@
 
       <div class="panel">
         <div class="panel-head">
-          <h2>Top Proses (Memori)</h2>
-          <span class="sub mono" id="procCount">0 proses</span>
+          <h2>Processes</h2>
+          <div class="controls">
+            <select id="procSort" title="Sort processes">
+              <option value="name_asc" selected>Name (A → Z)</option>
+              <option value="name_desc">Name (Z → A)</option>
+              <option value="pid_asc">PID (Ascending)</option>
+              <option value="pid_desc">PID (Descending)</option>
+              <option value="cpu_desc">CPU (High → Low)</option>
+              <option value="cpu_asc">CPU (Low → High)</option>
+              <option value="mem_desc">Memory (High → Low)</option>
+              <option value="mem_asc">Memory (Low → High)</option>
+            </select>
+            <select id="procPageSize" title="Rows per page">
+              <option value="5" selected>5 / page</option>
+              <option value="10">10 / page</option>
+              <option value="100">100 / page</option>
+              <option value="all">All</option>
+            </select>
+            <span class="sub mono" id="procCount">0 processes</span>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>PID</th>
-                <th>Proses</th>
-                <th>Memori (%)</th>
+                <th style="width: 115px">
+                  <button
+                    type="button"
+                    class="th-sort"
+                    data-table="proc"
+                    data-sort="pid"
+                  >
+                    PID <span class="sort-ind" id="procSortInd-pid"></span>
+                  </button>
+                </th>
+                <th>
+                  <button
+                    type="button"
+                    class="th-sort"
+                    data-table="proc"
+                    data-sort="name"
+                  >
+                    Process
+                    <span class="sort-ind" id="procSortInd-name">▲</span>
+                  </button>
+                </th>
+                <th style="width: 215px">
+                  <button
+                    type="button"
+                    class="th-sort"
+                    data-table="proc"
+                    data-sort="cpu"
+                  >
+                    CPU (%) <span class="sort-ind" id="procSortInd-cpu"></span>
+                  </button>
+                </th>
+                <th style="width: 215px">
+                  <button
+                    type="button"
+                    class="th-sort"
+                    data-table="proc"
+                    data-sort="mem"
+                  >
+                    Memory (%)
+                    <span class="sort-ind" id="procSortInd-mem"></span>
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody id="procs">
               <tr>
-                <td colspan="3">Memuat...</td>
+                <td colspan="4">Loading processes...</td>
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="pager">
+          <span id="procPageInfo">Showing 0–0 of 0</span>
+          <div class="pager-btns" id="procPager"></div>
         </div>
       </div>
 
@@ -441,39 +550,97 @@
         <div class="panel-head">
           <h2>Background Services (systemd)</h2>
           <div class="controls">
-            <select id="svcFilter" title="Filter jenis service">
-              <option value="all">Semua</option>
-              <option value="app">Aplikasi Tambahan</option>
-              <option value="system">Sistem</option>
+            <select id="svcFilter" title="Filter by service type">
+              <option value="all">All</option>
+              <option value="app">Applications</option>
+              <option value="system">System</option>
             </select>
-            <select id="svcSort" title="Urutkan service">
-              <option value="default">Default (App dulu)</option>
-              <option value="name_asc">Nama (A → Z)</option>
-              <option value="name_desc">Nama (Z → A)</option>
-              <option value="active_first">Status: Aktif dulu</option>
-              <option value="inactive_first">Status: Inaktif dulu</option>
+            <select id="svcSort" title="Sort services">
+              <option value="name_asc" selected>Name (A → Z)</option>
+              <option value="name_desc">Name (Z → A)</option>
+              <option value="category_asc">Type (A → Z)</option>
+              <option value="category_desc">Type (Z → A)</option>
+              <option value="status_asc">Status (A → Z)</option>
+              <option value="status_desc">Status (Z → A)</option>
+              <option value="desc_asc">Description (A → Z)</option>
+              <option value="desc_desc">Description (Z → A)</option>
+              <option value="default">Default (Applications first)</option>
+              <option value="active_first">Status: Active first</option>
+              <option value="inactive_first">Status: Inactive first</option>
             </select>
-            <input id="svcSearch" type="text" placeholder="Cari service..." />
+            <select id="svcPageSize" title="Rows per page">
+              <option value="5" selected>5 / page</option>
+              <option value="10">10 / page</option>
+              <option value="100">100 / page</option>
+              <option value="all">All</option>
+            </select>
+            <input
+              id="svcSearch"
+              type="text"
+              placeholder="Search services..."
+            />
             <button type="button" id="svcReload">Refresh</button>
+            <span class="sub mono" id="svcCount">0 services</span>
           </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Service</th>
-                <th>Jenis</th>
-                <th>Status</th>
-                <th>Keterangan</th>
-                <th>Aksi</th>
+                <th>
+                  <button
+                    type="button"
+                    class="th-sort"
+                    data-table="svc"
+                    data-sort="name"
+                  >
+                    Service <span class="sort-ind" id="svcSortInd-name">▲</span>
+                  </button>
+                </th>
+                <th>
+                  <button
+                    type="button"
+                    class="th-sort"
+                    data-table="svc"
+                    data-sort="category"
+                  >
+                    Type <span class="sort-ind" id="svcSortInd-category"></span>
+                  </button>
+                </th>
+                <th>
+                  <button
+                    type="button"
+                    class="th-sort"
+                    data-table="svc"
+                    data-sort="status"
+                  >
+                    Status <span class="sort-ind" id="svcSortInd-status"></span>
+                  </button>
+                </th>
+                <th>
+                  <button
+                    type="button"
+                    class="th-sort"
+                    data-table="svc"
+                    data-sort="desc"
+                  >
+                    Description
+                    <span class="sort-ind" id="svcSortInd-desc"></span>
+                  </button>
+                </th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="servicesBody">
               <tr>
-                <td colspan="5">Memuat daftar service...</td>
+                <td colspan="5">Loading services...</td>
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="pager">
+          <span id="svcPageInfo">Showing 0–0 of 0</span>
+          <div class="pager-btns" id="svcPager"></div>
         </div>
       </div>
     </div>
@@ -484,6 +651,14 @@
       let paused = false,
         timer = null;
 
+      let procCache = [];
+      let procSortMode = "name_asc";
+      let procPage = 1;
+
+      let svcCache = [];
+      let svcSortMode = "name_asc";
+      let svcPage = 1;
+
       const clamp = (n) => Math.max(0, Math.min(100, Number(n) || 0));
       const colorFor = (pct) =>
         pct >= 85
@@ -492,7 +667,7 @@
             ? "var(--warn)"
             : "var(--accent)";
       const labelFor = (pct) =>
-        pct >= 85 ? "Tinggi" : pct >= 65 ? "Sedang" : "Normal";
+        pct >= 85 ? "High" : pct >= 65 ? "Moderate" : "Normal";
 
       function pushHist(arr, val) {
         arr.push(Number(val) || 0);
@@ -554,17 +729,17 @@
           valEl.textContent = "N/A";
           barEl.style.width = "0%";
           badgeEl.textContent = "Off";
-          subEl.textContent = (dev && dev.note) || "Tidak terdeteksi";
+          subEl.textContent = (dev && dev.note) || "Not detected";
           return;
         }
-        badgeEl.textContent = dev.name || "Aktif";
+        badgeEl.textContent = dev.name || "Active";
         if (typeof dev.util_pct === "number") {
           const u = clamp(dev.util_pct);
           valEl.textContent = u.toFixed(1) + "%";
           barEl.style.width = u + "%";
           barEl.style.background = colorFor(u);
         } else {
-          valEl.textContent = "Aktif";
+          valEl.textContent = "Active";
           barEl.style.width = "0%";
         }
         const memPart =
@@ -573,6 +748,162 @@
             : "";
         subEl.textContent =
           [memPart, dev.note].filter(Boolean).join(" · ") || dev.name;
+      }
+
+      function paginate(rows, page, pageSizeVal) {
+        const total = rows.length;
+        if (pageSizeVal === "all") {
+          return {
+            slice: rows,
+            total,
+            totalPages: 1,
+            page: 1,
+            start: total ? 1 : 0,
+            end: total,
+          };
+        }
+        const size = Math.max(1, Number(pageSizeVal) || 5);
+        const totalPages = Math.max(1, Math.ceil(total / size));
+        const safePage = Math.min(Math.max(1, page), totalPages);
+        const startIdx = (safePage - 1) * size;
+        const endIdx = Math.min(total, startIdx + size);
+        return {
+          slice: rows.slice(startIdx, endIdx),
+          total,
+          totalPages,
+          page: safePage,
+          start: total ? startIdx + 1 : 0,
+          end: endIdx,
+        };
+      }
+
+      function buildPageItems(current, totalPages) {
+        if (totalPages <= 7) {
+          return Array.from({ length: totalPages }, (_, i) => i + 1);
+        }
+        const items = [1];
+        const left = Math.max(2, current - 1);
+        const right = Math.min(totalPages - 1, current + 1);
+        if (left > 2) items.push("...");
+        for (let i = left; i <= right; i++) items.push(i);
+        if (right < totalPages - 1) items.push("...");
+        items.push(totalPages);
+        return items;
+      }
+
+      function renderPager(containerId, infoId, meta, onSelectPage) {
+        const infoEl = document.getElementById(infoId);
+        const box = document.getElementById(containerId);
+        infoEl.textContent = `Showing ${meta.start}–${meta.end} of ${meta.total}`;
+
+        if (meta.totalPages <= 1) {
+          box.innerHTML = "";
+          return;
+        }
+
+        const prevBtn = `<button type="button" ${meta.page <= 1 ? "disabled" : ""} data-page="${meta.page - 1}">Prev</button>`;
+        const nextBtn = `<button type="button" ${meta.page >= meta.totalPages ? "disabled" : ""} data-page="${meta.page + 1}">Next</button>`;
+        const nums = buildPageItems(meta.page, meta.totalPages)
+          .map((it) =>
+            it === "..."
+              ? `<span class="sub" style="padding:0 4px;">…</span>`
+              : `<button type="button" class="${it === meta.page ? "active" : ""}" data-page="${it}">${it}</button>`,
+          )
+          .join("");
+
+        box.innerHTML = prevBtn + nums + nextBtn;
+        box.querySelectorAll("button[data-page]").forEach((btn) => {
+          btn.addEventListener("click", () =>
+            onSelectPage(Number(btn.dataset.page)),
+          );
+        });
+      }
+
+      function sortProcs(list, mode) {
+        const arr = list.slice();
+        switch (mode) {
+          case "name_desc":
+            return arr.sort((a, b) =>
+              String(b.name || "").localeCompare(String(a.name || "")),
+            );
+          case "pid_asc":
+            return arr.sort(
+              (a, b) => (Number(a.pid) || 0) - (Number(b.pid) || 0),
+            );
+          case "pid_desc":
+            return arr.sort(
+              (a, b) => (Number(b.pid) || 0) - (Number(a.pid) || 0),
+            );
+          case "cpu_desc":
+            return arr.sort(
+              (a, b) => (Number(b.cpu_pct) || 0) - (Number(a.cpu_pct) || 0),
+            );
+          case "cpu_asc":
+            return arr.sort(
+              (a, b) => (Number(a.cpu_pct) || 0) - (Number(b.cpu_pct) || 0),
+            );
+          case "mem_desc":
+            return arr.sort(
+              (a, b) => (Number(b.mem_pct) || 0) - (Number(a.mem_pct) || 0),
+            );
+          case "mem_asc":
+            return arr.sort(
+              (a, b) => (Number(a.mem_pct) || 0) - (Number(b.mem_pct) || 0),
+            );
+          case "name_asc":
+          default:
+            return arr.sort((a, b) =>
+              String(a.name || "").localeCompare(String(b.name || "")),
+            );
+        }
+      }
+
+      function updateProcSortIndicators() {
+        const map = { pid: "", name: "", cpu: "", mem: "" };
+        if (procSortMode === "pid_asc") map.pid = "▲";
+        if (procSortMode === "pid_desc") map.pid = "▼";
+        if (procSortMode === "name_asc") map.name = "▲";
+        if (procSortMode === "name_desc") map.name = "▼";
+        if (procSortMode === "cpu_asc") map.cpu = "▲";
+        if (procSortMode === "cpu_desc") map.cpu = "▼";
+        if (procSortMode === "mem_asc") map.mem = "▲";
+        if (procSortMode === "mem_desc") map.mem = "▼";
+
+        document.getElementById("procSortInd-pid").textContent = map.pid;
+        document.getElementById("procSortInd-name").textContent = map.name;
+        document.getElementById("procSortInd-cpu").textContent = map.cpu;
+        document.getElementById("procSortInd-mem").textContent = map.mem;
+        document.getElementById("procSort").value = procSortMode;
+      }
+
+      function renderProcs() {
+        const sorted = sortProcs(procCache, procSortMode);
+        const pageSizeVal = document.getElementById("procPageSize").value;
+        const pg = paginate(sorted, procPage, pageSizeVal);
+        procPage = pg.page;
+
+        document.getElementById("procCount").textContent =
+          `${sorted.length} ${sorted.length === 1 ? "process" : "processes"}`;
+        document.getElementById("procs").innerHTML = pg.slice.length
+          ? pg.slice
+              .map((p) => {
+                const cpu = clamp(p.cpu_pct);
+                const mem = clamp(p.mem_pct);
+                return `<tr>
+                  <td class="mono">${p.pid}</td>
+                  <td>${p.name}</td>
+                  <td><span class="proc-bar"><i style="width:${cpu}%;background:${colorFor(cpu)}"></i></span>${cpu.toFixed(1)}%</td>
+                  <td><span class="proc-bar"><i style="width:${mem}%"></i></span>${mem.toFixed(2)}%</td>
+                </tr>`;
+              })
+              .join("")
+          : '<tr><td colspan="4">No process data available</td></tr>';
+
+        updateProcSortIndicators();
+        renderPager("procPager", "procPageInfo", pg, (nextPage) => {
+          procPage = nextPage;
+          renderProcs();
+        });
       }
 
       async function refresh() {
@@ -602,7 +933,7 @@
             ? `${cores}C / ${threads}T`
             : "N/A";
           document.getElementById("cpuCoresSub").textContent =
-            `${cores} core fisik · ${threads} logical CPU`;
+            `${cores} physical cores · ${threads} logical CPUs`;
 
           renderAccel("gpu", d.gpu);
           renderAccel("npu", d.npu);
@@ -618,7 +949,7 @@
           document.getElementById("hostClock").textContent =
             dt.toLocaleTimeString();
           document.getElementById("meta").textContent =
-            "Terhubung · Update terakhir " + dt.toLocaleString();
+            "Connected · Last updated " + dt.toLocaleString();
           dot.classList.remove("err");
 
           pushHist(hist.cpu, cpu);
@@ -627,25 +958,12 @@
           pushHist(hist.up, up);
           drawCharts();
 
-          const procs = Array.isArray(d.top_procs) ? d.top_procs : [];
-          document.getElementById("procCount").textContent =
-            procs.length + " proses teratas";
-          document.getElementById("procs").innerHTML = procs.length
-            ? procs
-                .map((p) => {
-                  const mem = clamp(p.mem_pct);
-                  return `<tr>
-                  <td class="mono">${p.pid}</td>
-                  <td>${p.name}</td>
-                  <td><span class="proc-bar"><i style="width:${mem}%"></i></span>${mem.toFixed(2)}%</td>
-                </tr>`;
-                })
-                .join("")
-            : '<tr><td colspan="3">Tidak ada data</td></tr>';
+          procCache = Array.isArray(d.top_procs) ? d.top_procs : [];
+          renderProcs();
         } catch (err) {
           dot.classList.add("err");
           document.getElementById("meta").textContent =
-            "Gagal memuat /api/metrics (" + err.message + ")";
+            "Failed to load /api/metrics (" + err.message + ")";
         }
       }
 
@@ -657,14 +975,22 @@
 
       document.getElementById("pauseBtn").addEventListener("click", (e) => {
         paused = !paused;
-        e.target.textContent = paused ? "Lanjutkan" : "Jeda";
+        e.target.textContent = paused ? "Resume" : "Pause";
         if (!paused) refresh();
       });
       document
         .getElementById("intervalSel")
         .addEventListener("change", restartTimer);
 
-      let svcCache = [];
+      document.getElementById("procSort").addEventListener("change", (e) => {
+        procSortMode = e.target.value;
+        procPage = 1;
+        renderProcs();
+      });
+      document.getElementById("procPageSize").addEventListener("change", () => {
+        procPage = 1;
+        renderProcs();
+      });
 
       function statusRank(u) {
         if (u.active_state === "active") return 0;
@@ -673,9 +999,35 @@
         return 2;
       }
 
+      function svcLabel(u) {
+        return u.category === "app" ? "Application" : "System";
+      }
+
+      function svcStatusText(u) {
+        return `${u.active_state || ""} (${u.sub_state || ""})`.trim();
+      }
+
+      function updateSvcSortIndicators() {
+        const map = { name: "", category: "", status: "", desc: "" };
+        if (svcSortMode === "name_asc") map.name = "▲";
+        if (svcSortMode === "name_desc") map.name = "▼";
+        if (svcSortMode === "category_asc") map.category = "▲";
+        if (svcSortMode === "category_desc") map.category = "▼";
+        if (svcSortMode === "status_asc") map.status = "▲";
+        if (svcSortMode === "status_desc") map.status = "▼";
+        if (svcSortMode === "desc_asc") map.desc = "▲";
+        if (svcSortMode === "desc_desc") map.desc = "▼";
+
+        document.getElementById("svcSortInd-name").textContent = map.name;
+        document.getElementById("svcSortInd-category").textContent =
+          map.category;
+        document.getElementById("svcSortInd-status").textContent = map.status;
+        document.getElementById("svcSortInd-desc").textContent = map.desc;
+        document.getElementById("svcSort").value = svcSortMode;
+      }
+
       function renderServices() {
         const filter = document.getElementById("svcFilter").value;
-        const sortMode = document.getElementById("svcSort").value;
         const q = document
           .getElementById("svcSearch")
           .value.trim()
@@ -691,11 +1043,37 @@
           })
           .slice()
           .sort((a, b) => {
-            switch (sortMode) {
-              case "name_asc":
-                return a.name.localeCompare(b.name);
+            switch (svcSortMode) {
               case "name_desc":
                 return b.name.localeCompare(a.name);
+              case "category_asc":
+                return (
+                  svcLabel(a).localeCompare(svcLabel(b)) ||
+                  a.name.localeCompare(b.name)
+                );
+              case "category_desc":
+                return (
+                  svcLabel(b).localeCompare(svcLabel(a)) ||
+                  a.name.localeCompare(b.name)
+                );
+              case "status_asc":
+                return (
+                  svcStatusText(a).localeCompare(svcStatusText(b)) ||
+                  a.name.localeCompare(b.name)
+                );
+              case "status_desc":
+                return (
+                  svcStatusText(b).localeCompare(svcStatusText(a)) ||
+                  a.name.localeCompare(b.name)
+                );
+              case "desc_asc":
+                return (a.description || "").localeCompare(b.description || "");
+              case "desc_desc":
+                return (b.description || "").localeCompare(a.description || "");
+              case "default":
+                if (a.category !== b.category)
+                  return a.category === "app" ? -1 : 1;
+                return a.name.localeCompare(b.name);
               case "active_first": {
                 const diff = statusRank(a) - statusRank(b);
                 return diff !== 0 ? diff : a.name.localeCompare(b.name);
@@ -704,42 +1082,81 @@
                 const diff = statusRank(b) - statusRank(a);
                 return diff !== 0 ? diff : a.name.localeCompare(b.name);
               }
+              case "name_asc":
               default:
-                return 0;
+                return a.name.localeCompare(b.name);
             }
           });
 
+        document.getElementById("svcCount").textContent =
+          `${rows.length} ${rows.length === 1 ? "service" : "services"}`;
+
+        const pageSizeVal = document.getElementById("svcPageSize").value;
+        const pg = paginate(rows, svcPage, pageSizeVal);
+        svcPage = pg.page;
+
         const tbody = document.getElementById("servicesBody");
-        if (!rows.length) {
+        if (!pg.slice.length) {
           tbody.innerHTML =
-            '<tr><td colspan="5">Tidak ada service yang cocok</td></tr>';
-          return;
+            '<tr><td colspan="5">No matching services found</td></tr>';
+        } else {
+          tbody.innerHTML = pg.slice
+            .map((u) => {
+              const isActive = u.active_state === "active";
+              const typeLabel = svcLabel(u);
+              const statusTxt = svcStatusText(u);
+              const stopDisabled = u.protected
+                ? "disabled title='Critical service is protected'"
+                : "";
+              return `<tr>
+                <td class="mono">${u.name}</td>
+                <td><span class="badge">${typeLabel}</span></td>
+                <td><span class="badge" style="color:${isActive ? "var(--ok)" : "var(--muted)"}">${statusTxt}</span></td>
+                <td class="sub">${u.description || "-"}</td>
+                <td>
+                  <div class="svc-actions">
+                    <button type="button" onclick="svcAction('${u.name}','start')">Start</button>
+                    <button type="button" ${stopDisabled} onclick="svcAction('${u.name}','stop')">Stop</button>
+                    <button type="button" onclick="svcAction('${u.name}','restart')">Restart</button>
+                  </div>
+                </td>
+              </tr>`;
+            })
+            .join("");
         }
 
-        tbody.innerHTML = rows
-          .map((u) => {
-            const isActive = u.active_state === "active";
-            const jenis = u.category === "app" ? "Aplikasi Tambahan" : "Sistem";
-            const statusTxt = `${u.active_state} (${u.sub_state})`;
-            const stopDisabled = u.protected
-              ? "disabled title='Service kritikal dilindungi'"
-              : "";
-            return `<tr>
-              <td class="mono">${u.name}</td>
-              <td><span class="badge">${jenis}</span></td>
-              <td><span class="badge" style="color:${isActive ? "var(--ok)" : "var(--muted)"}">${statusTxt}</span></td>
-              <td class="sub">${u.description || "-"}</td>
-              <td>
-                <div class="svc-actions">
-                  <button type="button" onclick="svcAction('${u.name}','start')">Start</button>
-                  <button type="button" ${stopDisabled} onclick="svcAction('${u.name}','stop')">Stop</button>
-                  <button type="button" onclick="svcAction('${u.name}','restart')">Restart</button>
-                </div>
-              </td>
-            </tr>`;
-          })
-          .join("");
+        updateSvcSortIndicators();
+        renderPager("svcPager", "svcPageInfo", pg, (nextPage) => {
+          svcPage = nextPage;
+          renderServices();
+        });
       }
+
+      document.querySelectorAll(".th-sort").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const table = btn.dataset.table;
+          const col = btn.dataset.sort;
+
+          if (table === "proc") {
+            const descDefault = col === "cpu" || col === "mem";
+            const ascMode = `${col}_asc`;
+            const descMode = `${col}_desc`;
+            if (descDefault) {
+              procSortMode = procSortMode === descMode ? ascMode : descMode;
+            } else {
+              procSortMode = procSortMode === ascMode ? descMode : ascMode;
+            }
+            procPage = 1;
+            renderProcs();
+          } else if (table === "svc") {
+            const ascMode = `${col}_asc`;
+            const descMode = `${col}_desc`;
+            svcSortMode = svcSortMode === ascMode ? descMode : ascMode;
+            svcPage = 1;
+            renderServices();
+          }
+        });
+      });
 
       async function loadServices() {
         try {
@@ -749,12 +1166,16 @@
           renderServices();
         } catch (err) {
           document.getElementById("servicesBody").innerHTML =
-            `<tr><td colspan="5">Gagal memuat service: ${err.message}</td></tr>`;
+            `<tr><td colspan="5">Failed to load services: ${err.message}</td></tr>`;
         }
       }
 
       async function svcAction(name, action) {
-        if (action === "stop" && !confirm(`Yakin ingin STOP ${name}?`)) return;
+        if (
+          action === "stop" &&
+          !confirm(`Are you sure you want to STOP ${name}?`)
+        )
+          return;
         try {
           const res = await fetch("/api/services/action", {
             method: "POST",
@@ -764,19 +1185,27 @@
           if (!res.ok) throw new Error(await res.text());
           await loadServices();
         } catch (err) {
-          alert(`Gagal ${action} ${name}: ${err.message}`);
+          alert(`Failed to ${action} ${name}: ${err.message}`);
         }
       }
 
-      document
-        .getElementById("svcFilter")
-        .addEventListener("change", renderServices);
-      document
-        .getElementById("svcSort")
-        .addEventListener("change", renderServices);
-      document
-        .getElementById("svcSearch")
-        .addEventListener("input", renderServices);
+      document.getElementById("svcFilter").addEventListener("change", () => {
+        svcPage = 1;
+        renderServices();
+      });
+      document.getElementById("svcSort").addEventListener("change", (e) => {
+        svcSortMode = e.target.value;
+        svcPage = 1;
+        renderServices();
+      });
+      document.getElementById("svcPageSize").addEventListener("change", () => {
+        svcPage = 1;
+        renderServices();
+      });
+      document.getElementById("svcSearch").addEventListener("input", () => {
+        svcPage = 1;
+        renderServices();
+      });
       document
         .getElementById("svcReload")
         .addEventListener("click", loadServices);
