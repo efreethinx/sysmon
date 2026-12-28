@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"sysmon/internal/collector"
+	"sysmon/internal/services"
 	"sysmon/web"
 
 	ui "github.com/gizak/termui/v3"
@@ -51,6 +52,37 @@ func runWeb(col *collector.Collector, addr string) {
 		_ = json.NewEncoder(w).Encode(col.Collect())
 	})
 
+	mux.HandleFunc("/api/services", func(w http.ResponseWriter, r *http.Request) {
+		units, err := services.ListSystemd()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(units)
+	})
+
+	mux.HandleFunc("/api/services/action", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct {
+			Name   string `json:"name"`
+			Action string `json:"action"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "payload tidak valid", http.StatusBadRequest)
+			return
+		}
+		if err := services.Action(req.Name, req.Action); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+	})
+	
 	log.Printf("Web monitor aktif di http://%s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
 }

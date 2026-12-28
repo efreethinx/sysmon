@@ -92,7 +92,8 @@
       }
       .chip,
       button,
-      select {
+      select,
+      input {
         background: var(--card);
         color: var(--text);
         border: 1px solid var(--card-border);
@@ -100,12 +101,20 @@
         padding: 6px 12px;
         font-size: 0.82rem;
       }
+      input {
+        border-radius: 12px;
+        cursor: text;
+      }
       button,
       select {
         cursor: pointer;
       }
-      button:hover {
+      button:hover:not(:disabled) {
         border-color: rgba(56, 189, 248, 0.5);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
       }
       .grid {
         display: grid;
@@ -142,7 +151,7 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: 150px;
+        max-width: 180px;
       }
       .val {
         font-size: 1.85rem;
@@ -189,17 +198,26 @@
         border: 1px solid var(--card-border);
         border-radius: 16px;
         overflow: hidden;
+        margin-bottom: 16px;
+      }
+      .panel:last-child {
+        margin-bottom: 0;
       }
       .panel-head {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
         padding: 14px 18px;
         border-bottom: 1px solid var(--card-border);
       }
       .panel-head h2 {
         margin: 0;
         font-size: 0.98rem;
+      }
+      .table-wrap {
+        overflow-x: auto;
       }
       table {
         width: 100%;
@@ -240,6 +258,15 @@
         display: block;
         height: 100%;
         background: var(--accent);
+      }
+      .svc-actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+      .svc-actions button {
+        padding: 4px 10px;
+        font-size: 0.78rem;
       }
     </style>
   </head>
@@ -392,20 +419,62 @@
           <h2>Top Proses (Memori)</h2>
           <span class="sub mono" id="procCount">0 proses</span>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>PID</th>
-              <th>Proses</th>
-              <th>Memori (%)</th>
-            </tr>
-          </thead>
-          <tbody id="procs">
-            <tr>
-              <td colspan="3">Memuat...</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>PID</th>
+                <th>Proses</th>
+                <th>Memori (%)</th>
+              </tr>
+            </thead>
+            <tbody id="procs">
+              <tr>
+                <td colspan="3">Memuat...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Background Services (systemd)</h2>
+          <div class="controls">
+            <select id="svcFilter" title="Filter jenis service">
+              <option value="all">Semua</option>
+              <option value="app">Aplikasi Tambahan</option>
+              <option value="system">Sistem</option>
+            </select>
+            <select id="svcSort" title="Urutkan service">
+              <option value="default">Default (App dulu)</option>
+              <option value="name_asc">Nama (A → Z)</option>
+              <option value="name_desc">Nama (Z → A)</option>
+              <option value="active_first">Status: Aktif dulu</option>
+              <option value="inactive_first">Status: Inaktif dulu</option>
+            </select>
+            <input id="svcSearch" type="text" placeholder="Cari service..." />
+            <button type="button" id="svcReload">Refresh</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Jenis</th>
+                <th>Status</th>
+                <th>Keterangan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="servicesBody">
+              <tr>
+                <td colspan="5">Memuat daftar service...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -595,7 +664,125 @@
         .getElementById("intervalSel")
         .addEventListener("change", restartTimer);
 
+      let svcCache = [];
+
+      function statusRank(u) {
+        if (u.active_state === "active") return 0;
+        if (u.active_state === "reloading" || u.active_state === "activating")
+          return 1;
+        return 2;
+      }
+
+      function renderServices() {
+        const filter = document.getElementById("svcFilter").value;
+        const sortMode = document.getElementById("svcSort").value;
+        const q = document
+          .getElementById("svcSearch")
+          .value.trim()
+          .toLowerCase();
+
+        const rows = svcCache
+          .filter((u) => {
+            if (filter !== "all" && u.category !== filter) return false;
+            if (!q) return true;
+            return (u.name + " " + (u.description || ""))
+              .toLowerCase()
+              .includes(q);
+          })
+          .slice()
+          .sort((a, b) => {
+            switch (sortMode) {
+              case "name_asc":
+                return a.name.localeCompare(b.name);
+              case "name_desc":
+                return b.name.localeCompare(a.name);
+              case "active_first": {
+                const diff = statusRank(a) - statusRank(b);
+                return diff !== 0 ? diff : a.name.localeCompare(b.name);
+              }
+              case "inactive_first": {
+                const diff = statusRank(b) - statusRank(a);
+                return diff !== 0 ? diff : a.name.localeCompare(b.name);
+              }
+              default:
+                return 0;
+            }
+          });
+
+        const tbody = document.getElementById("servicesBody");
+        if (!rows.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="5">Tidak ada service yang cocok</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows
+          .map((u) => {
+            const isActive = u.active_state === "active";
+            const jenis = u.category === "app" ? "Aplikasi Tambahan" : "Sistem";
+            const statusTxt = `${u.active_state} (${u.sub_state})`;
+            const stopDisabled = u.protected
+              ? "disabled title='Service kritikal dilindungi'"
+              : "";
+            return `<tr>
+              <td class="mono">${u.name}</td>
+              <td><span class="badge">${jenis}</span></td>
+              <td><span class="badge" style="color:${isActive ? "var(--ok)" : "var(--muted)"}">${statusTxt}</span></td>
+              <td class="sub">${u.description || "-"}</td>
+              <td>
+                <div class="svc-actions">
+                  <button type="button" onclick="svcAction('${u.name}','start')">Start</button>
+                  <button type="button" ${stopDisabled} onclick="svcAction('${u.name}','stop')">Stop</button>
+                  <button type="button" onclick="svcAction('${u.name}','restart')">Restart</button>
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      async function loadServices() {
+        try {
+          const res = await fetch("/api/services", { cache: "no-store" });
+          if (!res.ok) throw new Error(await res.text());
+          svcCache = await res.json();
+          renderServices();
+        } catch (err) {
+          document.getElementById("servicesBody").innerHTML =
+            `<tr><td colspan="5">Gagal memuat service: ${err.message}</td></tr>`;
+        }
+      }
+
+      async function svcAction(name, action) {
+        if (action === "stop" && !confirm(`Yakin ingin STOP ${name}?`)) return;
+        try {
+          const res = await fetch("/api/services/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, action }),
+          });
+          if (!res.ok) throw new Error(await res.text());
+          await loadServices();
+        } catch (err) {
+          alert(`Gagal ${action} ${name}: ${err.message}`);
+        }
+      }
+
+      document
+        .getElementById("svcFilter")
+        .addEventListener("change", renderServices);
+      document
+        .getElementById("svcSort")
+        .addEventListener("change", renderServices);
+      document
+        .getElementById("svcSearch")
+        .addEventListener("input", renderServices);
+      document
+        .getElementById("svcReload")
+        .addEventListener("click", loadServices);
+
       refresh();
+      loadServices();
       restartTimer();
     </script>
   </body>
